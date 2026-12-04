@@ -17,6 +17,29 @@ def count_squares(forrest):
                        square_count += 1
     return square_count
 
+def count_rotated(forrest):
+    bound = len(forrest) 
+    count = 0
+    trees = set()
+    for row in range(bound):
+        for col in range(bound):
+            if forrest[row][col] == "#":
+                trees.add((row,col))
+    for r1,c1 in trees:
+        for r2,c2 in trees:
+            dr = r2 - r1
+            dc = c2 - c1
+            if dr >= 0 and dc > 0:
+                D = (r1 + dc, c1 - dr)
+                C = (r2 + dc, c2 - dr)
+                if D in trees and C in trees:
+                    count += 1
+    return count
+
+
+
+
+
             
                 
 
@@ -27,6 +50,7 @@ with open('input') as test_file:
     for line in test_file.readlines():
         test_case.append(line.strip())
     print(count_squares(test_case))
+    print(count_rotated(test_case))
     
 
 
