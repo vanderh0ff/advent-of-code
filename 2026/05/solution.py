@@ -1,91 +1,71 @@
 import re
 
 
-def parse(file_location):
-    with open(file_location) as f:
-        buttons= f.read()
-        functions = buttons_to_functions(buttons)
-        value = calculate_numbers(functions, depth = 3)
-        other_value = calculate_numbers_compiling(functions)
-        print(value)
-        print(other_value)
-
-def calculate_numbers(functions, depth = 3):
-    # have a graph, walk graph over possible numbers by branching for each button press
-    all_nums = set("0")
-    prev_nums = set("0")
-    # add all results to a set
-    for i in range(depth):
-        curr_nums = set()
-        for value in prev_nums:
-            for button in functions:
-                curr_nums.add(button(value))
-        print(curr_nums)
-        all_nums = all_nums | curr_nums
-        prev_nums = curr_nums
-    total = 0
-    for n in all_nums:
-        total += int(n)
-    return total
+BUTTON_RE = re.compile(r"\[(.+?)\]")
 
 
-def calculate_numbers_compiling(functions, length = 4):
-    # have a graph, walk graph over possible numbers by branching for each button press
-    all_nums = set("0")
-    prev_nums = set("0")
-    has_diff = True
-    # add all results to a set
-    while has_diff:
-        curr_nums = set()
-        for value in prev_nums:
-            for button in functions:
-                new_num = button(value)
-                if len(new_num) <= 4:
-                    curr_nums.add(new_num)
-        print(f'all nums {len(all_nums)} curr_nums{len(curr_nums)} diff {curr_nums - all_nums}')
-        has_diff = len(curr_nums - all_nums) > 0
-        all_nums = all_nums | curr_nums
-        prev_nums = curr_nums
-    total = 0
-    for n in all_nums:
-        total += int(n)
-    return total
-
-def buttons_to_functions(buttons):
-    button_match = re.compile("\[(.+?)\]")
+def buttons_to_functions(buttons_text):
     functions = []
-    for button in button_match.findall(buttons):
-        print(button)
-        # if len 1 then raw char
-        if len(button) == 1:
-            functions.append(lambda x, b=button: x + b if x != "0" else b)
-        # if len 2 then math / or *
-        if len(button) == 2:
-            if button[0] == '*':
-                functions.append(lambda x, b=button: str(int(x) * int(b[1])))
-            else:
-                functions.append(lambda x, b=button: str(int(x) // int(b[1])))
-        # if len 3 then oct
-        if len(button) == 3:
-            functions.append(lambda x: format(int(x), 'o'))
-        # if len 4 then bksp or conversion
-        if len(button) == 4:
-            if button == 'bksp':
-                functions.append(lambda x: x[:-1] if len(x) > 1 else "0")
-            else:
-                a = button[0]
-                b = button[3]
-                functions.append(lambda x, a=a, b=b: x.replace(a,b))
+    for button in BUTTON_RE.findall(buttons_text):
+        if button.isdigit():
+            d = int(button)
+            functions.append(lambda x, d=d: x * 10 + d)
+        elif button.startswith('*'):
+            k = int(button[1:])
+            functions.append(lambda x, k=k: x * k)
+        elif button.startswith('/'):
+            k = int(button[1:])
+            functions.append(lambda x, k=k: x // k)
+        elif button == 'oct':
+            functions.append(lambda x: int(format(x, 'o')))
+        elif button == 'bksp':
+            functions.append(lambda x: x // 10)
+        elif '->' in button:
+            a, b = button.split('->')
+            functions.append(lambda x, a=a, b=b: int(str(x).replace(a, b)))
+        else:
+            raise ValueError(f"Unknown button: {button}")
     return functions
 
-    
+
+def sum_reachable(functions, *, max_depth=None, max_digits=None):
+    limit = 10 ** max_digits if max_digits is not None else None
+    visited = {0}
+    frontier = {0}
+    depth = 0
+
+    while frontier and (max_depth is None or depth < max_depth):
+        next_frontier = set()
+        for value in frontier:
+            for fn in functions:
+                nxt = fn(value)
+                if (limit is None or nxt < limit) and nxt not in visited:
+                    visited.add(nxt)
+                    next_frontier.add(nxt)
+        frontier = next_frontier
+        depth += 1
+
+    return sum(visited)
+
+
 def test_parse():
     with open('test') as f:
-        buttons, answer, _ = f.read().split('\n')
-        functions = buttons_to_functions(buttons)
-        value = calculate_numbers_compiling(functions)
-        print(answer, value)
+        buttons, expected, *_ = f.read().splitlines()
+    functions = buttons_to_functions(buttons)
+    result = sum_reachable(functions, max_depth=3)
+    assert result == int(expected), f"expected {expected}, got {result}"
+    print(f"test -> {result} (ok)")
 
 
-#test_parse()
-print(parse('input'))
+def main():
+    test_parse()
+    with open('input') as f:
+        functions = buttons_to_functions(f.read())
+    part1 = sum_reachable(functions, max_depth=3)
+    part2 = sum_reachable(functions, max_digits=4)
+    print(f"part 1: {part1}")
+    print(f"part 2: {part2}")
+
+
+if __name__ == '__main__':
+    main()
